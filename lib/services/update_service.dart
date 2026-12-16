@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
+const _maxApkBytes = 512 * 1024 * 1024;
+
 class UpdateFailure implements Exception {
   UpdateFailure(this.message);
 
@@ -175,10 +177,14 @@ class UpdateService {
       throw UpdateFailure(
           'Для этой версии нет контрольной суммы, обновление отменено');
     }
+    if (apk.size > _maxApkBytes) {
+      throw UpdateFailure('APK превышает допустимый размер, обновление отменено');
+    }
 
-    final dir = await getExternalStorageDirectory() ??
-        await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/${apk.name}');
+    final dir = await getApplicationCacheDirectory();
+    final updates = Directory('${dir.path}/updates');
+    await updates.create(recursive: true);
+    final file = File('${updates.path}/${apk.name}');
     if (await file.exists()) {
       await file.delete();
     }
@@ -196,12 +202,21 @@ class UpdateService {
     }
 
     final total = response.contentLength ?? apk.size;
+    if (total > _maxApkBytes) {
+      await _drop(file);
+      throw UpdateFailure('APK превышает допустимый размер, обновление отменено');
+    }
     var received = 0;
+    var exceeded = false;
     final sink = file.openWrite();
     try {
       await for (final chunk in response.stream) {
-        sink.add(chunk);
         received += chunk.length;
+        if (received > _maxApkBytes) {
+          exceeded = true;
+          throw const FormatException();
+        }
+        sink.add(chunk);
         if (total > 0) {
           onProgress?.call((received / total).clamp(0.0, 1.0).toDouble());
         }
@@ -209,7 +224,9 @@ class UpdateService {
     } catch (_) {
       await sink.close();
       await _drop(file);
-      throw UpdateFailure('Скачивание оборвалось');
+      throw UpdateFailure(exceeded
+          ? 'APK превышает допустимый размер, обновление отменено'
+          : 'Скачивание оборвалось');
     }
     await sink.close();
 
@@ -260,12 +277,9 @@ class UpdateService {
     if (response.statusCode != 200) {
       throw UpdateFailure('Не удалось получить контрольную сумму');
     }
-    final token = utf8
-        .decode(response.bodyBytes)
-        .trim()
-        .split(RegExp(r'\s+'))
-        .first
-        .toLowerCase();
+    final body = utf8.decode(response.bodyBytes).trim();
+    if (body.isEmpty) return null;
+    final token = body.split(RegExp(r'\s+')).first.toLowerCase();
     if (token.length != 64 || !RegExp(r'^[0-9a-f]+$').hasMatch(token)) {
       return null;
     }

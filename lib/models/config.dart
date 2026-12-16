@@ -92,6 +92,7 @@ class ServerConfig {
 
   bool get passwordsAvailable => features.contains('storage_password');
   bool get e2eeAvailable => features.contains('e2ee');
+  bool get passkeyAvailable => features.contains('passkey');
 
   bool get telegramAvailable => (botUsername ?? '').isNotEmpty;
 

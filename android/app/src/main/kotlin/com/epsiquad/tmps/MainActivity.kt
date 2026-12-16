@@ -18,6 +18,15 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialInterruptedException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.NoCredentialException
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -32,6 +41,11 @@ import java.util.concurrent.Executors
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class MainActivity : FlutterFragmentActivity() {
     // PdfRenderer не потокобезопасен и держит открытой одну страницу за раз,
@@ -41,6 +55,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var pdfRenderer: PdfRenderer? = null
 
     private val filesWorker = Executors.newSingleThreadExecutor()
+    private val passkeyScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     // Файлы из «Поделиться»: копируем в кэш и отдаём в Dart
     private val shareWorker = Executors.newSingleThreadExecutor()
@@ -277,8 +292,11 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    private fun linkIntent(url: String): Intent =
-        Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+    private fun linkIntent(url: String): Intent {
+        val uri = Uri.parse(url)
+        require(uri.scheme?.lowercase(Locale.US) in setOf("http", "https"))
+        return Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+    }
 
     private fun linkIcon(info: ResolveInfo): ByteArray {
         val drawable = info.loadIcon(packageManager)
@@ -434,6 +452,50 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
             }
         }
+
+        MethodChannel(messenger, "com.epsiquad.tmps/passkeys")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isSupported" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+                    "get" -> {
+                        val requestJson = call.argument<String>("requestJson")
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                            result.error("unsupported", null, null)
+                        } else if (requestJson.isNullOrBlank()) {
+                            result.error("failed", null, null)
+                        } else {
+                            passkeyScope.launch {
+                                try {
+                                    val request = GetCredentialRequest.Builder()
+                                        .addCredentialOption(GetPublicKeyCredentialOption(requestJson))
+                                        .build()
+                                    val response = CredentialManager.create(this@MainActivity)
+                                        .getCredential(this@MainActivity, request)
+                                    val credential = response.credential
+                                    if (credential is PublicKeyCredential) {
+                                        result.success(credential.authenticationResponseJson)
+                                    } else {
+                                        result.error("failed", null, null)
+                                    }
+                                } catch (e: GetCredentialCancellationException) {
+                                    result.error("cancelled", null, null)
+                                } catch (e: NoCredentialException) {
+                                    result.error("no_credentials", null, null)
+                                } catch (e: GetCredentialProviderConfigurationException) {
+                                    result.error("provider_configuration", null, null)
+                                } catch (e: GetCredentialInterruptedException) {
+                                    result.error("interrupted", null, null)
+                                } catch (e: GetCredentialException) {
+                                    result.error("failed", null, null)
+                                } catch (e: Exception) {
+                                    result.error("failed", null, null)
+                                }
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         MethodChannel(messenger, "com.epsiquad.tmps/reminders")
             .setMethodCallHandler { call, result ->
@@ -642,6 +704,7 @@ class MainActivity : FlutterFragmentActivity() {
         pdfWorker.shutdown()
         filesWorker.shutdown()
         shareWorker.shutdown()
+        passkeyScope.cancel()
         super.onDestroy()
     }
 }

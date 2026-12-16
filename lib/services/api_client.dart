@@ -172,8 +172,9 @@ class ApiClient {
       final first = servers.first;
       final raw = first is Map ? first['url'] : null;
       if (raw is String && raw.isNotEmpty) {
-        final resolved = Uri.parse(baseUrl).resolve(raw);
-        if (resolved.scheme == 'https' && resolved.host.isNotEmpty) {
+        final base = Uri.parse(baseUrl);
+        final resolved = base.resolve(raw);
+        if (resolved.scheme == 'https' && resolved.origin == base.origin) {
           baseUrl = resolved.origin;
         }
       }

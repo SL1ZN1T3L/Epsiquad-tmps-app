@@ -12,6 +12,7 @@ import '../models/storage.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/download_service.dart';
+import '../services/passkey_service.dart';
 import '../services/reminder_service.dart';
 import '../services/secure_store.dart';
 import '../services/share_inbox.dart';
@@ -23,17 +24,20 @@ import '../services/update_service.dart';
 enum AppStage { loading, locked, pinSetup, signedOut, ready }
 
 class AppProvider extends ChangeNotifier {
-  AppProvider({SecureStore? store, UpdateService? updates})
+  AppProvider(
+      {SecureStore? store, UpdateService? updates, PasskeyService? passkeys})
       : _store = store ?? SecureStore(),
-        _updates = updates ?? UpdateService() {
+        _updates = updates ?? UpdateService(),
+        _passkeys = passkeys ?? const PasskeyService() {
     api = ApiClient(
         accessToken: () => _tokens?.accessToken, refresh: _refreshTokens);
-    auth = AuthService(api);
+    auth = AuthService(api, passkeys: _passkeys);
     storages = StorageService(api);
   }
 
   final SecureStore _store;
   final UpdateService _updates;
+  final PasskeyService _passkeys;
 
   late final ApiClient api;
   late final AuthService auth;
@@ -99,6 +103,7 @@ class AppProvider extends ChangeNotifier {
   String _appVersion = '1.0.0';
   bool _biometricEnabled = false;
   bool _biometricAvailable = false;
+  bool _passkeySupported = false;
   bool _devMode = false;
   bool _autoBiometricEnabled = true;
   String? _notice;
@@ -129,6 +134,7 @@ class AppProvider extends ChangeNotifier {
   SecureStore get secureStore => _store;
   bool get biometricEnabled => _biometricEnabled;
   bool get biometricAvailable => _biometricAvailable;
+  bool get passkeySupported => _passkeySupported;
   bool get autoBiometricEnabled => _autoBiometricEnabled;
   String get appVersion => _appVersion;
   String get deviceName => _deviceName;
@@ -323,6 +329,7 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
 
     await _readDeviceFacts();
+    _passkeySupported = await _passkeys.isSupported();
     await _loadSettings();
     if (!_shareStarted) {
       _shareStarted = true;
@@ -559,6 +566,15 @@ class AppProvider extends ChangeNotifier {
     return auth.loginWithPassword(
       login: login,
       password: password,
+      deviceId: _deviceId,
+      deviceName: _deviceName,
+      appVersion: _appVersion,
+    );
+  }
+
+  Future<LoginResult> loginWithPasskey(String login) {
+    return auth.loginWithPasskey(
+      login: login,
       deviceId: _deviceId,
       deviceName: _deviceName,
       appVersion: _appVersion,

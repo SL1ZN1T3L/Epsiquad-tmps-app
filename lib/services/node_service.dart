@@ -22,8 +22,8 @@ class NodeService {
     Map<String, String>? query,
   ]) {
     final base = Uri.parse(baseUrl);
-    if (!base.hasScheme || base.host.isEmpty) {
-      throw ApiException('Сервер не вернул адрес хранилища');
+    if (base.scheme != 'https' || base.host.isEmpty) {
+      throw ApiException('Сервер вернул небезопасный адрес хранилища');
     }
     final root = base.path.endsWith('/')
         ? base.path.substring(0, base.path.length - 1)

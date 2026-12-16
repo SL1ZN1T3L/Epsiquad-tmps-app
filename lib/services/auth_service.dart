@@ -1,6 +1,7 @@
 import '../models/config.dart';
 import '../models/session.dart';
 import 'api_client.dart';
+import 'passkey_service.dart';
 
 class LoginResult {
   const LoginResult({required this.tokens, required this.user});
@@ -16,9 +17,11 @@ class TotpRequiredException implements Exception {
 }
 
 class AuthService {
-  AuthService(this._api);
+  AuthService(this._api, {PasskeyService? passkeys})
+      : _passkeys = passkeys ?? const PasskeyService();
 
   final ApiClient _api;
+  final PasskeyService _passkeys;
 
   Map<String, dynamic> _devicePayload(
           String id, String name, String appVersion) =>
@@ -58,6 +61,40 @@ class AuthService {
       body: {
         'login': login,
         'password': password,
+        'device': _devicePayload(deviceId, deviceName, appVersion),
+      },
+    );
+    _throwIfTotpRequired(data);
+    return LoginResult(
+      tokens: TokenPair.fromJson(data),
+      user:
+          AppUser.fromJson((data['user'] as Map<String, dynamic>?) ?? const {}),
+    );
+  }
+
+  Future<LoginResult> loginWithPasskey({
+    required String login,
+    required String deviceId,
+    required String deviceName,
+    required String appVersion,
+  }) async {
+    final challenge = await _api.post(
+      '$kApiPrefix/auth/passkey/options',
+      auth: false,
+      body: {'login': login.trim()},
+    );
+    final token = challenge['token'] as String? ?? '';
+    final options = challenge['options'];
+    if (token.isEmpty || options is! Map<String, dynamic>) {
+      throw ApiException('Сервер не вернул запрос для ключа доступа');
+    }
+    final credential = await _passkeys.authenticate(options);
+    final data = await _api.post(
+      '$kApiPrefix/auth/passkey',
+      auth: false,
+      body: {
+        'token': token,
+        'credential': credential,
         'device': _devicePayload(deviceId, deviceName, appVersion),
       },
     );

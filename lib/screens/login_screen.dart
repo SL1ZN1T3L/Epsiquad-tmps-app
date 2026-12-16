@@ -11,6 +11,7 @@ import '../models/session.dart';
 import '../providers/app_provider.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/passkey_service.dart';
 import '../services/system_service.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
@@ -66,7 +67,11 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   void _fail(Object error) {
     if (!mounted) return;
     setState(() {
-      _error = error is ApiException ? error.message : 'Что-то пошло не так';
+      _error = error is ApiException
+          ? error.message
+          : error is PasskeyException
+              ? error.message
+              : 'Что-то пошло не так';
       _busy = false;
     });
   }
@@ -97,6 +102,28 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       await app.signIn(result);
     } on TotpRequiredException catch (e) {
       _showTotp(e.challenge);
+    } catch (e) {
+      _fail(e);
+    }
+  }
+
+  Future<void> _submitPasskey() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final app = context.read<AppProvider>();
+    try {
+      final result = await app.loginWithPasskey(_login.text.trim());
+      await app.signIn(result);
+    } on TotpRequiredException catch (e) {
+      _showTotp(e.challenge);
+    } on PasskeyException catch (e) {
+      if (e.code == 'cancelled') {
+        if (mounted) setState(() => _busy = false);
+      } else {
+        _fail(e);
+      }
     } catch (e) {
       _fail(e);
     }
@@ -384,7 +411,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
               else if (waiting)
                 _telegramWaiting()
               else
-                _passwordForm(config?.telegramAvailable ?? false),
+                _passwordForm(
+                  config?.telegramAvailable ?? false,
+                  (config?.passkeyAvailable ?? false) && app.passkeySupported,
+                ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 _errorBox(_error!),
@@ -420,7 +450,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _passwordForm(bool telegram) {
+  Widget _passwordForm(bool telegram, bool passkey) {
     return Form(
       key: _formKey,
       child: Column(
@@ -464,6 +494,14 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   )
                 : const Text('Войти'),
           ),
+          if (passkey) ...[
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _submitPasskey,
+              icon: const TmpsIcon(Ico.key, size: 20),
+              label: const Text('Войти с ключом доступа'),
+            ),
+          ],
           if (telegram) ...[
             const SizedBox(height: 14),
             OutlinedButton.icon(
