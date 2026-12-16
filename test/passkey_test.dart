@@ -219,7 +219,8 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'user');
     await tester.ensureVisible(find.text('Войти с ключом доступа'));
     await tester.tap(find.text('Войти с ключом доступа'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(app.login, 'user');
     expect(app.signedIn, isTrue);
   });
@@ -233,7 +234,8 @@ void main() {
     ));
     await tester.ensureVisible(find.text('Войти с ключом доступа'));
     await tester.tap(find.text('Войти с ключом доступа'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Двухфакторная аутентификация'), findsOneWidget);
     expect(find.text('Подтвердить вход'), findsOneWidget);
   });
@@ -247,7 +249,8 @@ void main() {
     ));
     await tester.ensureVisible(find.text('Войти с ключом доступа'));
     await tester.tap(find.text('Войти с ключом доступа'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Выбор ключа отменён'), findsNothing);
     expect(find.text('Войти с ключом доступа'), findsOneWidget);
   });
