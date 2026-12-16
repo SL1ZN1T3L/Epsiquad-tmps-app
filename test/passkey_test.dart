@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +13,7 @@ import 'package:tmps/screens/login_screen.dart';
 import 'package:tmps/services/api_client.dart';
 import 'package:tmps/services/auth_service.dart';
 import 'package:tmps/services/passkey_service.dart';
+import 'package:tmps/theme.dart';
 
 const channel = MethodChannel('com.epsiquad.tmps/passkeys');
 
@@ -213,9 +214,10 @@ void main() {
     addTearDown(app.dispose);
     await tester.pumpWidget(ChangeNotifierProvider<AppProvider>.value(
       value: app,
-      child: MaterialApp(theme: ThemeData.dark(), home: const LoginScreen()),
+      child: MaterialApp(theme: buildTheme(), home: const LoginScreen()),
     ));
     await tester.enterText(find.byType(TextFormField).first, 'user');
+    await tester.ensureVisible(find.text('Войти с ключом доступа'));
     await tester.tap(find.text('Войти с ключом доступа'));
     await tester.pumpAndSettle();
     expect(app.login, 'user');
@@ -227,8 +229,9 @@ void main() {
     addTearDown(app.dispose);
     await tester.pumpWidget(ChangeNotifierProvider<AppProvider>.value(
       value: app,
-      child: MaterialApp(theme: ThemeData.dark(), home: const LoginScreen()),
+      child: MaterialApp(theme: buildTheme(), home: const LoginScreen()),
     ));
+    await tester.ensureVisible(find.text('Войти с ключом доступа'));
     await tester.tap(find.text('Войти с ключом доступа'));
     await tester.pumpAndSettle();
     expect(find.text('Двухфакторная аутентификация'), findsOneWidget);
@@ -240,8 +243,9 @@ void main() {
     addTearDown(app.dispose);
     await tester.pumpWidget(ChangeNotifierProvider<AppProvider>.value(
       value: app,
-      child: MaterialApp(theme: ThemeData.dark(), home: const LoginScreen()),
+      child: MaterialApp(theme: buildTheme(), home: const LoginScreen()),
     ));
+    await tester.ensureVisible(find.text('Войти с ключом доступа'));
     await tester.tap(find.text('Войти с ключом доступа'));
     await tester.pumpAndSettle();
     expect(find.text('Выбор ключа отменён'), findsNothing);

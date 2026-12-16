@@ -489,26 +489,26 @@ packages:
     dependency: "direct main"
     description:
       name: local_auth
-      sha256: "7086d17207bf055ffeccaa2877683507b9a240556aed26993a35461f233bb5fe"
+      sha256: "67a5d55ceb7e344485b47b84bf5404157bcb7b08c11af531e21dbee9b586a846"
       url: "https://pub.dev"
     source: hosted
-    version: "3.0.4"
+    version: "3.0.3"
   local_auth_android:
     dependency: transitive
     description:
       name: local_auth_android
-      sha256: "97696b6cf84fcb9fad8ad6bf590b368f7972d11ed0aef6ed6bca2dfbe349ef7e"
+      sha256: "19635c500b0fdcec893a82fb175f94f9c26dee07416cb226d1e4a68f9e38b318"
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.0"
+    version: "2.3.2"
   local_auth_darwin:
     dependency: transitive
     description:
       name: local_auth_darwin
-      sha256: "58dc116b40ffe4a414c78b76b65da571c6d640d7f7d72281033248927c172527"
+      sha256: c298a9fe2d39ed6f789ad95bdae98f566a60218191b441b1aac47103c973d853
       url: "https://pub.dev"
     source: hosted
-    version: "2.2.0"
+    version: "2.1.0"
   local_auth_platform_interface:
     dependency: transitive
     description:
@@ -550,7 +550,7 @@ packages:
     source: hosted
     version: "0.13.0"
   material_ui:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: material_ui
       sha256: "78e38fa3f51c5210da9f4880a5ced6104286d03bec9852bc36339f204e80c626"
